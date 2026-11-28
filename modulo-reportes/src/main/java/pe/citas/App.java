@@ -24,7 +24,7 @@ import java.util.Properties;
 public final class App {
     private static final Logger LOG = LoggerFactory.getLogger(App.class);
     private static final ImmutableList<String> HEADERS = ImmutableList.of(
-            "ID de cita", "Fecha", "Hora", "Paciente", "DNI", "Doctor",
+            "Código de cita", "Fecha", "Hora", "Paciente", "DNI", "Doctor",
             "Especialidad", "Modalidad", "Estado");
     private static final String SELECT = """
             SELECT c.id, c.fecha, c.hora,
@@ -70,7 +70,7 @@ public final class App {
             sql.append(" AND c.estado = ?");
             parameters.add(args[4]);
         }
-        sql.append(" ORDER BY c.fecha DESC, c.hora DESC, c.id DESC");
+        sql.append(" ORDER BY c.id ASC");
 
         FileUtils.forceMkdir(output.getParent().toFile());
         Path temporary = Files.createTempFile(output.getParent(), "citas-", ".tmp");
@@ -98,12 +98,18 @@ public final class App {
             Row header = sheet.createRow(0);
             for (int index = 0; index < HEADERS.size(); index++) {
                 header.createCell(index).setCellValue(HEADERS.get(index));
-                sheet.setColumnWidth(index, (index == 3 || index == 5 || index == 6 ? 32 : 15) * 256);
+                sheet.setColumnWidth(index, (index == 3 || index == 5 || index == 6 ? 32 : index == 0 ? 20 : 15) * 256);
             }
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next()) {
                     Row row = sheet.createRow(++count);
-                    row.createCell(0).setCellValue(results.getInt(1));
+                    row.createCell(0).setCellValue(
+                            String.format(
+                                java.util.Locale.ROOT,
+                                "CIT-%06d",
+                                results.getInt(1)
+                            )
+                    );
                     for (int index = 1; index < HEADERS.size(); index++) {
                         row.createCell(index).setCellValue(results.getString(index + 1));
                     }
