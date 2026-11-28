@@ -73,8 +73,24 @@ try {
         exit('Esta cita ya no se puede reprogramar.');
     }
 
-    $pagoAsociado=pagoCitaDAO($conexion,$citaId);
-    if ($pagoAsociado && $pagoAsociado['estado']!=='aprobado') {http_response_code(409);exit('Verifica el pago antes de reprogramar esta cita.');}
+    
+$pagoAsociado = pagoCitaDAO($conexion, $citaId);
+
+if ($pagoAsociado && $pagoAsociado['estado'] !== 'aprobado') {
+
+    http_response_code(409);
+
+    if ($rol === 2 && $pagoAsociado['estado'] === 'revision') {
+        exit(
+            'El pago de esta cita está en revisión administrativa. ' .
+            'No se puede utilizar la reprogramación normal. ' .
+            'Debe resolverse mediante el procedimiento administrativo.'
+        );
+    }
+
+    exit('Verifica el pago antes de reprogramar esta cita.');
+}
+
     [, $opcionesPorClave] = cargarCatalogoEspecialidades($conexion);
     $opciones = opcionesDoctoresReprogramacion($conexion, $cita, $opcionesPorClave);
     $datos = $metodo === 'POST' ? $_POST : $_GET;
