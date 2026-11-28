@@ -19,7 +19,7 @@ function hcValidar(array $datos,DateTimeImmutable $ahora): array {
     if(!is_string($fecha))throw new DomainException('Fecha de control inválida.');
     if($fecha!==''){
         $f=DateTimeImmutable::createFromFormat('!Y-m-d',$fecha,$ahora->getTimezone());
-        if(!$f||$f->format('Y-m-d')!==$fecha||$fecha<$ahora->format('Y-m-d')||$fecha>'9999-12-31')throw new DomainException('El próximo control debe ser una fecha válida, de hoy o posterior.');
+        if(!$f||$f->format('Y-m-d')!==$fecha||$fecha<=$ahora->format('Y-m-d')||$fecha>'9999-12-31')throw new DomainException('El próximo control debe tener una fecha posterior al día de la atención.');
     }
     $v['proximo_control']=$fecha===''?null:$fecha;return $v;
 }
@@ -33,6 +33,13 @@ function hcFinalizar(mysqli $db,int $usuario,int $doctor,int $cita,array $datos)
         $p=pagoCitaDAO($db,$cita,true);$c['pago_estado']=$p['estado']??null;
         $c['historia_id']=hcExiste($db,$cita)?1:null;
         if(!hcPuedeRegistrar($c,$ahora))throw new DomainException('La cita debe estar confirmada, con pago aprobado si corresponde, y haber llegado a su horario. No se pueden sobrescribir atenciones finalizadas.');
+        if ($v['proximo_control'] !== null &&
+            $v['proximo_control'] <= $c['fecha']) {
+            throw new DomainException(
+                'El próximo control debe ser posterior a la fecha de la cita.'
+            );
+        }
+
         hcInsertar($db,$cita,$v,$ahora->format('Y-m-d H:i:s'));
         $db->commit();
     }catch(Throwable $e){$db->rollback();throw $e;}

@@ -1,5 +1,7 @@
 
 <?php
+require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
+
 $e = static fn($v) => htmlspecialchars(
     is_scalar($v) ? (string)$v : '',
     ENT_QUOTES | ENT_SUBSTITUTE,
@@ -63,7 +65,118 @@ $campos = [
     <?php endif; ?>
 
 
-    <?php if ($detalle === null): ?>
+    <?php if ($detalle === null && $rol === 1): ?>
+
+        <?php
+        $pacientesUnicos = [];
+
+        foreach ($filas as $f) {
+            $pid = (int)$f['paciente_id'];
+
+            if (!isset($pacientesUnicos[$pid])) {
+                $pacientesUnicos[$pid] = [
+                    'nombre' => $f['paciente'],
+                    'citas' => []
+                ];
+            }
+
+            $pacientesUnicos[$pid]['citas'][
+                (int)$f['cita_id']
+            ] = $f;
+        }
+
+        $busqueda = $_GET['buscar'] ?? '';
+        $busqueda = is_string($busqueda)
+            ? trim($busqueda) : '';
+        ?>
+
+        <section class="hc-card">
+            <h2>Historias clínicas de pacientes</h2>
+
+            <form method="get"
+                  action="historia_clinica.php">
+                <label for="buscar">
+                    Buscar paciente por nombre
+                </label>
+                <input type="search"
+                       id="buscar"
+                       name="buscar"
+                       value="<?= $e($busqueda) ?>"
+                       maxlength="100">
+                <button class="hc-btn" type="submit">
+                    Buscar
+                </button>
+            </form>
+
+            <div class="hc-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Paciente</th>
+                            <th>Citas confirmadas contigo</th>
+                            <th>Atenciones realizadas por ti</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php
+                    $mostrados = 0;
+                    foreach ($pacientesUnicos as $pac):
+                        if ($busqueda !== '' &&
+                            stripos($pac['nombre'], $busqueda) === false) {
+                            continue;
+                        }
+
+                        $mostrados++;
+                        $confirmadas = 0;
+                        $atendidas = 0;
+                        $entrada = null;
+                        $prioridad = -1;
+
+                        foreach ($pac['citas'] as $c):
+                            if ($c['estado'] === 'confirmada') {
+                                $confirmadas++;
+                            }
+                            if (!empty($c['historia_id'])) {
+                                $atendidas++;
+                            }
+
+                            $nivel = hcPuedeRegistrar($c, hcAhora())
+                                ? 2
+                                : ($c['estado'] === 'confirmada' ? 1 : 0);
+
+                            if ($nivel > $prioridad) {
+                                $entrada = $c;
+                                $prioridad = $nivel;
+                            }
+                        endforeach;
+                    ?>
+                        <tr>
+                            <td><?= $e($pac['nombre']) ?></td>
+                            <td><?= $confirmadas ?></td>
+                            <td><?= $atendidas ?></td>
+                            <td>
+                                <a class="hc-btn"
+                                   href="historia_clinica.php?id=<?= (int)$entrada['cita_id'] ?>">
+                                    Ver historia clínica
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+
+                    <?php if ($mostrados === 0): ?>
+                        <tr>
+                            <td colspan="4">
+                                No hay pacientes disponibles.
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    <?php elseif ($detalle === null): ?>
 
         <!-- LISTADO DE CITAS E HISTORIAS -->
 
@@ -138,7 +251,7 @@ $campos = [
                             <tr>
 
                                 <td>
-                                    #<?= (int)$f['cita_id'] ?>
+                                    <?= formatearCodigoCita((int)$f['cita_id']) ?>
                                 </td>
 
                                 <td>
@@ -207,9 +320,77 @@ $campos = [
 
     <?php else: ?>
 
+        <?php if ($rol === 1): ?>
+        <section class="hc-card">
+            <h2>Historia clínica única del paciente</h2>
+
+            <p><strong>Paciente:</strong>
+                <?= $e($detalle['paciente']) ?>
+            </p>
+
+            <p>Atenciones registradas en el historial:
+                <strong><?= count($historialPaciente) ?></strong>
+            </p>
+
+            <h3>Citas pendientes de atención</h3>
+
+            <div class="hc-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cita</th>
+                            <th>Fecha</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php
+    $pendientes = array_filter(
+        $citasPaciente,
+        static fn($c) => $c['estado'] === 'confirmada'
+            && empty($c['historia_id'])
+    );
+    ?>
+
+    <?php if (empty($pendientes)): ?>
+        <tr>
+            <td colspan="4">
+                No hay citas pendientes de atención contigo.
+            </td>
+        </tr>
+    <?php endif; ?>
+
+    <?php foreach ($pendientes as $c): ?>
+                        <tr>
+                            <td><?= formatearCodigoCita((int)$c['cita_id']) ?></td>
+                            <td><?= $e($c['fecha'].' '.substr($c['hora'],0,5)) ?></td>
+                            <td><?= $e(ucfirst($c['estado'])) ?></td>
+                            <td>
+                                <?php if (hcPuedeRegistrar($c, hcAhora())): ?>
+    <a class="hc-btn"
+       href="historia_clinica.php?id=<?= (int)$c['cita_id'] ?>#hc-atencion">
+        Registrar atención
+    </a>
+<?php else: ?>
+    <span>Atención aún no habilitada</span>
+<?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+
+        </section>
+        <?php endif; ?>
+
         <!-- INFORMACIÓN DE LA CITA SELECCIONADA -->
 
-        <section class="hc-card">
+        <?php if ($rol !== 1 || empty($detalle['historia_id'])): ?>
+
+        <section class="hc-card" id="hc-atencion">
 
             <div class="hc-heading">
 
@@ -218,7 +399,7 @@ $campos = [
                         ? 'Resumen de atención'
                         : 'Consulta del expediente' ?>
 
-                    · Cita #<?= (int)$detalle['cita_id'] ?>
+                    · <?= formatearCodigoCita((int)$detalle['cita_id']) ?>
                 </h2>
 
                 <a href="historia_clinica.php">
@@ -396,14 +577,17 @@ $campos = [
                         <div>
 
                             <label for="hc-control">
-                                Próximo control (opcional)
+                                Próximo control (opcional, fecha posterior)
                             </label>
 
                             <input
                                 id="hc-control"
                                 type="date"
                                 name="proximo_control"
-                                min="<?= hcAhora()->format('Y-m-d') ?>"
+                                min="<?= $e((new DateTimeImmutable(
+        max(hcAhora()->format('Y-m-d'), $detalle['fecha']),
+        new DateTimeZone('America/Lima')
+    ))->modify('+1 day')->format('Y-m-d')) ?>"
                                 value="<?= $e(
                                     $borrador['proximo_control'] ?? ''
                                 ) ?>"
@@ -450,12 +634,14 @@ $campos = [
         </section>
 
 
+        <?php endif; ?>
+
         <!-- EXPEDIENTE CLÍNICO COMPARTIDO -->
 
         <section class="hc-card" id="hc-expediente">
 
             <h2>
-                Expediente clínico del paciente
+                Historial de atenciones médicas
             </h2>
 
             <p>
@@ -466,7 +652,7 @@ $campos = [
             <?php
             // Mostrar atenciones de todos los especialistas.
             // No duplicar la atención abierta arriba.
-            $otrasAtenciones = array_values(
+            $otrasAtenciones = $rol === 1 ? ($historialPaciente ?? []) : array_values(
                 array_filter(
                     $historialPaciente ?? [],
                     static function (array $atencion) use ($detalle): bool {
@@ -478,7 +664,7 @@ $campos = [
             ?>
 
             <p>
-                Otras atenciones finalizadas:
+                Atenciones médicas registradas:
                 <strong>
                     <?= count($otrasAtenciones) ?>
                 </strong>
@@ -487,7 +673,7 @@ $campos = [
             <?php if (empty($otrasAtenciones)): ?>
 
                 <p>
-                    No hay otras atenciones finalizadas
+                    No hay atenciones finalizadas
                     de este paciente.
                 </p>
 
@@ -498,7 +684,7 @@ $campos = [
                     <details class="hc-lectura">
 
                         <summary>
-                            Cita #<?= (int)$atencion['cita_id'] ?>
+                            <?= formatearCodigoCita((int)$atencion['cita_id']) ?>
                             —
                             <?= $e($atencion['fecha_atencion']) ?>
                         </summary>

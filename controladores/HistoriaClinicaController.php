@@ -35,6 +35,17 @@ if($id!==null&&!$filas){auditar($conexion,'historia_clinica','consultar_resumen'
 $detalle=$id!==null?$filas[0]:null;
 
 $historialPaciente = [];
+$citasPaciente = [];
+
+if ($rol === 1 && $detalle !== null) {
+    foreach (hcConsultar($conexion, $rol, $perfil) as $citaPaciente) {
+        if ((int)$citaPaciente['paciente_id'] ===
+            (int)$detalle['paciente_id']) {
+            $citasPaciente[(int)$citaPaciente['cita_id']] = $citaPaciente;
+        }
+    }
+}
+
 
 if ($detalle !== null) {
     $historialPaciente = hcHistorialPorPacienteDAO(
