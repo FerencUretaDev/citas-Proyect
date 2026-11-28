@@ -1,4 +1,7 @@
 <?php
+require_once dirname(__DIR__, 2).'/servicios/CodigoCitaService.php';
+?>
+<?php
 $esc = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $soles = static fn($v) => 'S/ '.number_format((float)$v,2,'.',',');
 $etiquetasPago=['pendiente'=>'Pendiente','en_proceso'=>'En proceso','aprobado'=>'Aprobado','rechazado'=>'Rechazado','cancelado'=>'Cancelado','expirado'=>'Expirado','reembolsado'=>'Reembolsado','revision'=>'Revisión'];
@@ -28,7 +31,7 @@ $f=$filtrosPago;
     <div class="tarjeta-grafico tarjeta-grafico-full"><h2>Evolución mensual de importes aprobados</h2><div class="contenedor-canvas"><canvas id="dashboardMesPago" role="img" aria-label="Evolución mensual"></canvas></div></div>
   </div>
   <div class="seccion"><h2>Transacciones recientes</h2><p class="dashboard-note">Hasta 50 registros. El CSV incluye todos los resultados del filtro.</p><div class="dashboard-table"><table><thead><tr><?php foreach(['Cita','Paciente','Doctor','Modalidad','Monto','Estado','Registro','Acreditación','Operación'] as $h): ?><th><?= $h ?></th><?php endforeach; ?></tr></thead><tbody>
-  <?php foreach($analiticaPago['filas'] as $r): ?><tr><td>#<?= (int)$r['cita_id'] ?></td><td><?= $esc($r['paciente']) ?></td><td><?= $esc($r['doctor']) ?></td><td><?= $esc(ucfirst($r['modalidad'])) ?></td><td><?= $esc($soles($r['monto'])) ?></td><td><?= $esc($etiquetasPago[$r['estado']] ?? $r['estado']) ?></td><td><?= $esc($r['fecha_registro']) ?></td><td><?= $esc($r['fecha_pago'] ?? '—') ?></td><td><?= $esc($r['id_pago_mp'] ?? '—') ?></td></tr><?php endforeach; ?>
+  <?php foreach($analiticaPago['filas'] as $r): ?><tr><td><?= formatearCodigoCita((int)$r['cita_id']) ?></td><td><?= $esc($r['paciente']) ?></td><td><?= $esc($r['doctor']) ?></td><td><?= $esc(ucfirst($r['modalidad'])) ?></td><td><?= $esc($soles($r['monto'])) ?></td><td><?= $esc($etiquetasPago[$r['estado']] ?? $r['estado']) ?></td><td><?= $esc($r['fecha_registro']) ?></td><td><?= $esc($r['fecha_pago'] ?? '—') ?></td><td><?= $esc($r['id_pago_mp'] ?? '—') ?></td></tr><?php endforeach; ?>
   <?php if (!$analiticaPago['filas']): ?><tr><td colspan="9">No hay pagos registrados para estos filtros.</td></tr><?php endif; ?>
   </tbody></table></div></div>
   <script type="application/json" id="dashboard-pago-data"><?= json_encode(['estados'=>$conteos,'etiquetas'=>$etiquetasPago,'modalidades'=>$analiticaPago['modalidades'],'meses'=>$analiticaPago['meses']],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?></script>

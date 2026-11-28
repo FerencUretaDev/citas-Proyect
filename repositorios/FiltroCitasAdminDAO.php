@@ -36,7 +36,7 @@ function buscarCitasAdmin(mysqli $db,array $f,string $tipoFicha='',int $idFicha=
     $pag=paginaDirectorio($total,$f['pagina'],$limite);
     $sql='SELECT c.id, (SELECT g.estado FROM pagos g WHERE g.cita_id=c.id) AS pago_estado, c.fecha,c.hora,c.modalidad,c.motivo,c.estado,
         c.paciente_id,c.doctor_id,p.nombres AS paciente_nombres,p.apellidos AS paciente_apellidos,p.dni,
-        d.nombres AS doctor_nombres,d.apellidos AS doctor_apellidos,d.especialidad'.$from.' ORDER BY c.fecha DESC,c.hora DESC,c.id DESC LIMIT ? OFFSET ?';
+        d.nombres AS doctor_nombres,d.apellidos AS doctor_apellidos,d.especialidad'.$from.' ORDER BY c.id DESC LIMIT ? OFFSET ?';
     $filas=consultarDirectorio($db,$sql,$tipos.'ii',[...$params,$pag['limite'],$pag['offset']]);
     return ['filas'=>$filas,'total'=>$total]+$pag;
 }

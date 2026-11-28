@@ -1,3 +1,6 @@
+<?php
+require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -40,6 +43,10 @@
             <?php endif; ?>
 
             <?php if (!$reprogramada): ?>
+                <p>
+                    <strong>Código de cita:</strong>
+                    <?= formatearCodigoCita((int)$citaId) ?>
+                </p>
                 <form method="GET" action="reprogramar_cita" class="campo reprogramar-fecha-form">
                     <input type="hidden" name="id" value="<?php echo $citaId; ?>">
                     <input type="hidden" name="origen" value="<?php echo htmlspecialchars($origen, ENT_QUOTES, "UTF-8"); ?>">

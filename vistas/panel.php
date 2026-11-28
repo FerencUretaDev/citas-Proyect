@@ -1,3 +1,6 @@
+<?php
+require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
+?>
 <!DOCTYPE html>
 <html lang="es">
 
@@ -310,6 +313,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
+                        <th>Código de cita</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                         <th>Modalidad</th>
@@ -333,6 +337,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
                         class="fila-cita"
                         data-estado="<?php echo htmlspecialchars($fila["estado"]); ?>"
                     >
+<td style="white-space:nowrap;font-weight:600;"><?= formatearCodigoCita((int)$fila["id"]) ?></td>
 
                         <td>
                             <?php
@@ -469,7 +474,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
                 <?php endforeach; ?>
 
                 <tr class="fila-sin-resultados">
-                    <td colspan="9" class="mensaje-tabla-vacio">
+                    <td colspan="10" class="mensaje-tabla-vacio">
                         No hay citas con el estado seleccionado.
                     </td>
                 </tr>
@@ -478,7 +483,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
-                        <td colspan="9" class="mensaje-tabla-vacio">
+                        <td colspan="10" class="mensaje-tabla-vacio">
 
                             No hay citas registradas.
 
@@ -626,6 +631,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
+                        <th>Código de cita</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                         <th>Modalidad</th>
@@ -645,6 +651,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
                 <?php foreach ($citas as $fila): ?>
 
                     <tr class="fila-cita" data-estado="<?php echo htmlspecialchars($fila["estado"]); ?>">
+<td style="white-space:nowrap;font-weight:600;"><?= formatearCodigoCita((int)$fila["id"]) ?></td>
 
                         <td>
                             <?php
@@ -767,7 +774,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
-                        <td colspan="8" class="mensaje-tabla-vacio">
+                        <td colspan="9" class="mensaje-tabla-vacio">
 
                             No hay citas que coincidan con los filtros.
 
@@ -977,6 +984,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
+                        <th>Código de cita</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                         <th>Modalidad</th>
@@ -996,6 +1004,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
                 <?php foreach ($citas as $fila): ?>
 
                     <tr class="fila-cita" data-estado="<?php echo htmlspecialchars($fila["estado"]); ?>">
+<td style="white-space:nowrap;font-weight:600;"><?= formatearCodigoCita((int)$fila["id"]) ?></td>
 
                         <td>
 
@@ -1129,7 +1138,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
                 <?php endforeach; ?>
 
                 <tr class="fila-sin-resultados">
-                    <td colspan="8" class="mensaje-tabla-vacio">
+                    <td colspan="9" class="mensaje-tabla-vacio">
                         No hay citas con el estado seleccionado.
                     </td>
                 </tr>
@@ -1138,7 +1147,7 @@ include dirname(__DIR__) . "/vistas/componentes/sidebar.php";
 
                     <tr>
 
-                        <td colspan="8" class="mensaje-tabla-vacio">
+                        <td colspan="9" class="mensaje-tabla-vacio">
 
                             No tienes citas registradas.
 

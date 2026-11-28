@@ -1,4 +1,7 @@
 <?php
+require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
+?>
+<?php
 $paginaActiva = "historial_citas";
 
 $escapar = static function ($valor): string {
@@ -251,6 +254,7 @@ require __DIR__ . "/componentes/sidebar.php";
                 <thead>
 
                     <tr>
+                        <th>Código de cita</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                         <th>Doctor</th>
@@ -268,6 +272,7 @@ require __DIR__ . "/componentes/sidebar.php";
                 <?php foreach ($citas as $cita): ?>
 
                     <tr>
+<td style="white-space:nowrap;font-weight:600;"><?= isset($cita["id"]) ? formatearCodigoCita((int)$cita["id"]) : "—" ?></td>
 
                         <td>
                             <?= $escapar(
@@ -332,7 +337,7 @@ require __DIR__ . "/componentes/sidebar.php";
 
                     <tr>
 
-                        <td colspan="8"
+                        <td colspan="9"
                             class="historial-vacio">
 
                             <div>📋</div>

@@ -1,3 +1,6 @@
+<?php
+require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -60,6 +63,7 @@
             <table class="citas-admin-table">
                 <thead>
                     <tr>
+                        <th>Código de cita</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                         <th>Modalidad</th>
@@ -75,6 +79,7 @@
                 <tbody>
                     <?php foreach ($listado['filas'] as $cita): ?>
                         <tr>
+                            <td style="white-space:nowrap;font-weight:600;"><?= formatearCodigoCita((int)$cita["id"]) ?></td>
                             <td><?php echo date("d/m/Y", strtotime($cita["fecha"])); ?></td>
                             <td><?php echo htmlspecialchars(substr($cita["hora"], 0, 5), ENT_QUOTES, "UTF-8"); ?></td>
                             <td><span class="badge-modalidad modalidad-<?php echo htmlspecialchars($cita["modalidad"], ENT_QUOTES, "UTF-8"); ?>"><?php echo $cita["modalidad"] === "virtual" ? "Virtual" : "Presencial"; ?></span></td>
@@ -114,7 +119,7 @@
                         </tr>
                     <?php endforeach; ?>
                     <?php if ($totalVisible === 0): ?>
-                        <tr><td colspan="10" class="mensaje-tabla-vacio">No hay citas que coincidan con los filtros.</td></tr>
+                        <tr><td colspan="11" class="mensaje-tabla-vacio">No hay citas que coincidan con los filtros.</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
