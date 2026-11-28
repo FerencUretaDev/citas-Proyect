@@ -33,6 +33,15 @@ if($metodo==='POST'){
 $filas=hcConsultar($conexion,$rol,$perfil,$id);
 if($id!==null&&!$filas){auditar($conexion,'historia_clinica','consultar_resumen','denegado','cita',$id);http_response_code(404);exit('Registro no disponible.');}
 $detalle=$id!==null?$filas[0]:null;
+
+$historialPaciente = [];
+
+if ($detalle !== null) {
+    $historialPaciente = hcHistorialPorPacienteDAO(
+        $conexion,
+        (int) $detalle['paciente_id']
+    );
+}
 if($metodo==='GET') auditar($conexion,'historia_clinica',$id===null?'consultar_listado':($detalle['historia_id']?'consultar_resumen':'acceder'),'exitoso',$id===null?null:'cita',$id);
 if($rol===1&&$detalle&&$detalle['historia_id']&&($_GET['guardado']??'')==='1')$mensaje='Atención registrada correctamente. Cita atendida.';
 $paginaActiva='historia_clinica';
