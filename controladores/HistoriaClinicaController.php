@@ -44,5 +44,16 @@ if ($detalle !== null) {
 }
 if($metodo==='GET') auditar($conexion,'historia_clinica',$id===null?'consultar_listado':($detalle['historia_id']?'consultar_resumen':'acceder'),'exitoso',$id===null?null:'cita',$id);
 if($rol===1&&$detalle&&$detalle['historia_id']&&($_GET['guardado']??'')==='1')$mensaje='Atención registrada correctamente. Cita atendida.';
+if ($metodo === 'GET' && $detalle !== null) {
+    auditar(
+        $conexion,
+        'historia_clinica',
+        'consultar_expediente',
+        'exitoso',
+        'paciente',
+        (int) $detalle['paciente_id']
+    );
+}
+
 $paginaActiva='historia_clinica';
 require dirname(__DIR__).'/vistas/historia_clinica.php';

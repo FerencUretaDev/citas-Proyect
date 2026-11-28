@@ -9,7 +9,7 @@ function auditoriaCatalogo(): array {
         'lista_espera'=>['acceder','consultar','inscribir','cancelar','reservar','desvincular','vencer'],
         'ausencias'=>['registrar','cancelar','consultar','acceder'],
         'pagos'=>['acceder','crear_orden','verificar','cancelar','acreditar','estado_cancelado','estado_rechazado','estado_revision','estado_reembolsado','estado_en_proceso','estado_pendiente','estado_expirado'],
-        'historia_clinica'=>['registrar_atencion','consultar_resumen','consultar_listado','acceder'],
+        'historia_clinica'=>['registrar_atencion','consultar_resumen','consultar_listado','consultar_expediente','acceder'],
         'reportes'=>['exportar_citas_csv','exportar_pagos_csv','generar_excel_java'],
         'auditoria'=>['consultar','exportar_csv','acceder']
     ];
