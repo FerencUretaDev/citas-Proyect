@@ -22,6 +22,9 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
         <nav class="citas-admin-nav" aria-label="Navegación administrativa">
             <a href="panel" class="boton boton-limpiar">Panel</a>
             <a href="reporte_citas" class="boton">Dashboard</a>
+            <button type="submit" class="boton" form="filtrosCitasAdmin"
+                    formaction="<?= htmlspecialchars('exportar_excel_java.php'.($filtrarFicha?'?'.http_build_query(['tipo'=>$tipoFicha,'id'=>$idFicha]):''), ENT_QUOTES, 'UTF-8') ?>"
+                    formmethod="post">Exportar Excel</button>
         </nav>
     </div>
 

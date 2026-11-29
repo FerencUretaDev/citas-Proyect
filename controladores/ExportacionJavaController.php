@@ -10,6 +10,60 @@ if (!isset($_SESSION["id"]) ||
     exit("Acceso denegado");
 }
 
+$metodo = $_SERVER['REQUEST_METHOD'] ?? '';
+if (!in_array($metodo, ['GET', 'POST'], true)) {
+    header('Allow: GET, POST');
+    http_response_code(405);
+    exit('Metodo no permitido.');
+}
+
+header('Cache-Control: no-store, private');
+header('Referrer-Policy: no-referrer');
+
+$filtrosJava = null;
+if ($metodo === 'POST') {
+    $token = $_SESSION['csrf_token'] ?? null;
+    $recibido = $_POST['csrf_token'] ?? null;
+    if (!is_string($token) || $token === '' || !is_string($recibido) ||
+        !hash_equals($token, $recibido)) {
+        http_response_code(403);
+        exit('Solicitud no valida.');
+    }
+
+    require_once dirname(__DIR__).'/repositorios/FiltroCitasAdminDAO.php';
+    try {
+        $f = filtrosCitasAdmin($_POST);
+        [$tipoFicha, $idFicha] = fichaFiltroCitasAdmin($_GET);
+
+        if ($f['especialidad'] !== '') {
+            require dirname(__DIR__).'/config/Conexion.php';
+            if (!in_array($f['especialidad'], especialidadesDirectorio($conexion), true)) {
+                throw new DomainException('Especialidad no valida.');
+            }
+        }
+
+        $ahora = (new DateTimeImmutable('now', new DateTimeZone('America/Lima')))
+            ->format('Y-m-d H:i:s');
+
+        // Los patrones LIKE son exactamente los que usa el DAO del listado.
+        // El texto personal viaja por stdin, no en la URL ni en argumentos.
+        $valores = [
+            $f['paciente'] === '' ? '' : patronDirectorio($f['paciente']),
+            $f['doctor'] === '' ? '' : patronDirectorio($f['doctor']),
+            $f['especialidad'], $f['estado'], $f['modalidad'], $f['pago'],
+            $f['desde'], $f['hasta'], $tipoFicha, (string)$idFicha, $ahora
+        ];
+        $filtrosJava = implode("\n", array_map('base64_encode', $valores))."\n";
+    } catch (DomainException $e) {
+        http_response_code(400);
+        exit('Filtros no validos.');
+    } catch (Throwable $e) {
+        error_log('Validacion exportacion Java: '.get_class($e).' / '.$e->getCode());
+        http_response_code(500);
+        exit('No se pudieron validar los filtros.');
+    }
+}
+
 session_write_close();
 
 // Identificar el entorno
@@ -83,10 +137,12 @@ if (
 }
 
 // Recibir y validar filtros
-$fechaInicio = $_GET["fecha_inicio"] ?? "";
-$fechaFin = $_GET["fecha_fin"] ?? "";
-$dni = $_GET["dni"] ?? "";
-$estado = $_GET["estado"] ?? "";
+// El modo GET conserva los enlaces de exportacion existentes.
+$entradaLegacy = $metodo === 'GET' ? $_GET : [];
+$fechaInicio = $entradaLegacy["fecha_inicio"] ?? "";
+$fechaFin = $entradaLegacy["fecha_fin"] ?? "";
+$dni = $entradaLegacy["dni"] ?? "";
+$estado = $entradaLegacy["estado"] ?? "";
 
 foreach ([$fechaInicio, $fechaFin, $dni, $estado] as $valor) {
     if (!is_string($valor)) {
@@ -192,6 +248,10 @@ $comando = array_merge($comando, [
     $estado
 ]);
 
+if ($filtrosJava !== null) {
+    $comando[] = '--admin-filters';
+}
+
 $descriptores = [
     0 => ["pipe", "r"],
     1 => ["pipe", "w"],
@@ -211,6 +271,21 @@ try {
         throw new RuntimeException("No se pudo iniciar Java.");
     }
 
+    // El protocolo contiene 11 lineas Base64, de longitud acotada.
+    // Java espera EOF antes de abrir la conexion JDBC.
+    $envioCorrecto = true;
+    if ($filtrosJava !== null) {
+        $enviado = 0;
+        $longitud = strlen($filtrosJava);
+        while ($enviado < $longitud) {
+            $n = @fwrite($tuberias[0], substr($filtrosJava, $enviado));
+            if ($n === false || $n === 0) {
+                $envioCorrecto = false;
+                break;
+            }
+            $enviado += $n;
+        }
+    }
     fclose($tuberias[0]);
 
     $salida = stream_get_contents($tuberias[1]);
@@ -221,6 +296,7 @@ try {
     clearstatcache(true, $archivo);
 
     if (
+        !$envioCorrecto ||
         $codigo !== 0 ||
         !is_file($archivo) ||
         filesize($archivo) === 0
