@@ -34,7 +34,14 @@ function mpMontoCentavos($n): ?int {
     return ((int)$m[1])*100+(int)str_pad($m[2]??'',2,'0');
 }
 function mpCoincideOrden(array $d,array $p): bool {
-    return mpIdPrueba($d['id']??null)&&($p['id_orden_mp']===null||$p['id_orden_mp']===$d['id'])&&($d['external_reference']??null)===$p['referencia_externa']&&($d['currency']??null)==='PEN'&&$p['moneda']==='PEN'&&mpMontoCentavos($p['monto'])>0&&mpMontoCentavos($d['total_amount']??null)===mpMontoCentavos($p['monto']);
+    $monto=mpMontoCentavos($p['monto']??null);
+    $referencia=$p['referencia_externa']??null;
+    return $monto!==null && $monto>0 && is_string($referencia) && trim($referencia)!==''
+        && array_key_exists('id_orden_mp',$p) && mpIdPrueba($d['id']??null)
+        && ($p['id_orden_mp']===null||$p['id_orden_mp']===$d['id'])
+        && ($d['external_reference']??null)===$referencia
+        && ($d['currency']??null)==='PEN' && ($p['moneda']??null)==='PEN'
+        && mpMontoCentavos($d['total_amount']??null)===$monto;
 }
 function mpCrearOrden(array $p): array {
     // No transmitir identidad, especialidad, motivo o diagnóstico. Payload estable para idempotencia.
@@ -53,6 +60,37 @@ function mpClaveCancelacion(string $key): string {
 }
 function mpCancelarOrden(string $id,string $key): void {if(!mpIdPrueba($id))throw new RuntimeException('Orden no es de prueba.');mpRequest('POST','/'.rawurlencode($id).'/cancel',null,mpClaveCancelacion($key));}
 
+// El sistema admite una sola transaccion acreditada por cita.
+// Una respuesta incompleta o ambigua requiere revision, nunca aprobacion.
+function mpIdPagoAcreditado(array $d,array $p): ?string {
+    if (!mpCoincideOrden($d,$p) || ($d['status']??null)!=='processed'
+        || ($d['status_detail']??null)!=='accredited'
+        || mpMontoCentavos($d['total_paid_amount']??null)!==mpMontoCentavos($p['monto'])) {
+        return null;
+    }
+    $transacciones=$d['transactions']??null;
+    if (!is_array($transacciones)) return null;
+    $pagos=$transacciones['payments']??null;
+    if (!is_array($pagos) || !array_is_list($pagos)) return null;
+    // No acreditar automaticamente si existen devoluciones o contracargos.
+    foreach (['refunds','chargebacks'] as $campo) {
+        if (array_key_exists($campo,$transacciones) && $transacciones[$campo]!==[]) return null;
+    }
+    $id=null;
+    foreach ($pagos as $item) {
+        if (!is_array($item)) return null;
+        if (($item['status']??null)!=='processed' || ($item['status_detail']??null)!=='accredited') continue;
+        $candidato=$item['id']??null;
+        if (is_int($candidato) && $candidato>0) $candidato=(string)$candidato;
+        if ($id!==null || !is_string($candidato) || !preg_match('/\A[A-Za-z0-9_-]{1,100}\z/D',$candidato)
+            || mpMontoCentavos($item['paid_amount']??null)!==mpMontoCentavos($p['monto'])) return null;
+        $id=$candidato;
+    }
+    $previo=$p['id_pago_mp']??null;
+    if ($id===null || ($previo!==null && $previo!==$id)) return null;
+    return $id;
+}
+
 function mpPagoAcreditado(array $d,array $p): bool {
-    return mpCoincideOrden($d,$p)&&($d['status']??null)==='processed'&&($d['status_detail']??null)==='accredited'&&mpMontoCentavos($d['total_paid_amount']??null)===mpMontoCentavos($p['monto']);
+    return mpIdPagoAcreditado($d,$p)!==null;
 }

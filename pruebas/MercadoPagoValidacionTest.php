@@ -35,7 +35,11 @@ $orden = [
     'total_amount' => '80.00',
     'total_paid_amount' => '80.00',
     'status' => 'processed',
-    'status_detail' => 'accredited'
+    'status_detail' => 'accredited',
+    'transactions' => ['payments' => [[
+        'id' => 'PAYTEST1234567890', 'status' => 'processed',
+        'status_detail' => 'accredited', 'paid_amount' => '80.00'
+    ]]]
 ];
 
 // Prueba 1: acreditacion correcta.

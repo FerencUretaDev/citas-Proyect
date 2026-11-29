@@ -1,6 +1,8 @@
 <?php
 require_once dirname(__DIR__).'/middlewares/SeguridadSesion.php';
 iniciarSesionSegura();
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__).'/servicios/AuditoriaService.php';
 
 date_default_timezone_set('America/Lima');
@@ -23,6 +25,17 @@ if ($usuarioId === false || !in_array($rolSesion, [0, 2, '0', '2'], true)) {
     exit('Acceso denegado.');
 }
 $rol = (int)$rolSesion;
+$modo = $metodo === 'POST' ? ($_POST['modo'] ?? 'normal') : ($_GET['modo'] ?? 'normal');
+if (!in_array($modo, ['normal', 'resolver_pago'], true) ||
+    ($metodo === 'POST' && array_key_exists('modo', $_GET) && $_GET['modo'] !== $modo)) {
+    http_response_code(400);
+    exit('Modo de reprogramación no válido.');
+}
+$resolviendoPago = $modo === 'resolver_pago';
+if ($resolviendoPago && $rol !== 2) {
+    http_response_code(403);
+    exit('Acceso denegado.');
+}
 
 if ($metodo === 'POST') {
     $tokenSesion = $_SESSION['csrf_token'] ?? null;
@@ -73,23 +86,21 @@ try {
         exit('Esta cita ya no se puede reprogramar.');
     }
 
-    
-$pagoAsociado = pagoCitaDAO($conexion, $citaId);
-
-if ($pagoAsociado && $pagoAsociado['estado'] !== 'aprobado') {
-
-    http_response_code(409);
-
-    if ($rol === 2 && $pagoAsociado['estado'] === 'revision') {
-        exit(
-            'El pago de esta cita está en revisión administrativa. ' .
-            'No se puede utilizar la reprogramación normal. ' .
-            'Debe resolverse mediante el procedimiento administrativo.'
-        );
+    $pagoAsociado = pagoCitaDAO($conexion, $citaId);
+    $motivoRevision = '';
+    if ($resolviendoPago) {
+        if (!$pagoAsociado || $pagoAsociado['estado'] !== 'revision' ||
+            $pagoAsociado['proveedor'] !== 'mercadopago' ||
+            $pagoAsociado['ambiente'] !== 'test' ||
+            !mpIdPrueba($pagoAsociado['id_orden_mp'] ?? null)) {
+            http_response_code(409);
+            exit('No existe un pago en revisión verificable para esta cita.');
+        }
+        $destinoRetorno = 'pago_cita.php?id=' . $citaId;
+    } elseif ($pagoAsociado && $pagoAsociado['estado'] !== 'aprobado') {
+        http_response_code(409);
+        exit('Verifica el pago antes de reprogramar esta cita. Los pagos en revisión requieren resolución administrativa.');
     }
-
-    exit('Verifica el pago antes de reprogramar esta cita.');
-}
 
     [, $opcionesPorClave] = cargarCatalogoEspecialidades($conexion);
     $opciones = opcionesDoctoresReprogramacion($conexion, $cita, $opcionesPorClave);
@@ -119,13 +130,30 @@ if ($pagoAsociado && $pagoAsociado['estado'] !== 'aprobado') {
         $mensaje = $opciones ? 'Selecciona un doctor activo de la misma especialidad.' : 'No hay doctores activos de esta especialidad.';
     } elseif ($metodo === 'POST') {
         $hora = $_POST['hora'] ?? null;
-        if (!is_string($hora) || fechaHoraReprogramacion($fechaConsulta, $hora) === null) {
+        $motivoValido = true;
+        if ($resolviendoPago) {
+            $recibido = $_POST['motivo_revision'] ?? null;
+            try {
+                if (!is_string($recibido)) {
+                    throw new DomainException('Indica el motivo de la resolución.', 400);
+                }
+                $motivoRevision = validarRevisionReprogramacion($rol, $usuarioId, $cita, $pagoAsociado, $recibido);
+            } catch (DomainException $errorMotivo) {
+                $motivoValido = false;
+                http_response_code(400);
+                $mensaje = $errorMotivo->getMessage();
+            }
+        }
+        if (!$motivoValido) {
+            // No se llama al servicio de escritura con un motivo inválido.
+        } elseif (!is_string($hora) || fechaHoraReprogramacion($fechaConsulta, $hora) === null) {
             http_response_code(400);
             $mensaje = 'Selecciona un horario válido.';
         } else {
             $horaSeleccionada = $hora;
             [$ok, $mensaje, $codigo] = reprogramarCitaServicio(
-                $conexion, $cita, $rol, $usuarioId, $doctorId, $fechaConsulta, $hora, $opcionesPorClave
+                $conexion, $cita, $rol, $usuarioId, $doctorId, $fechaConsulta, $hora, $opcionesPorClave,
+                $resolviendoPago ? $motivoRevision : null
             );
             if (!$ok) {
                 auditar($conexion,"citas","reprogramar",$codigo===403?"denegado":"fallido","cita",$citaId);
@@ -143,6 +171,10 @@ if ($pagoAsociado && $pagoAsociado['estado'] !== 'aprobado') {
                 $cita['fecha'] = $fechaConsulta;
                 $cita['hora'] = $hora;
                 $mensaje = 'Cita reprogramada para el ' . date('d/m/Y', strtotime($fechaConsulta)) . ' a las ' . substr($hora, 0, 5) . '.';
+                if ($resolviendoPago) {
+                    $cita['estado'] = 'confirmada';
+                    $mensaje .= ' Pago acreditado y resolución registrada. No se generó otro cobro.';
+                }
                 $tipoMensaje = 'success';
                 $reprogramada = true;
             }

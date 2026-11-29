@@ -139,10 +139,15 @@ if (doctorTieneAusenciaDAO(
     return $disponibles;
 }
 
+require_once __DIR__ . '/ResolucionPagoService.php';
+
 // La cita original se actualiza solo si todas las validaciones son satisfactorias.
 // El administrador conserva la posibilidad de trasladar una cita pasada no terminal.
-function reprogramarCitaServicio(mysqli $conexion, array $citaOriginal, int $rol, int $usuarioId, int $doctorId, string $fecha, string $hora, array $opcionesPorClave): array
+function reprogramarCitaServicio(mysqli $conexion, array $citaOriginal, int $rol, int $usuarioId, int $doctorId, string $fecha, string $hora, array $opcionesPorClave, ?string $motivoRevision = null): array
 {
+    if ($motivoRevision !== null && $rol !== 2) {
+        return [false, 'Solo el administrador puede resolver pagos en revision.', 403];
+    }
     if (!autorizarReprogramacion($citaOriginal, $rol, $usuarioId)) {
         return [false, 'No se puede reprogramar esta cita.', 403];
     }
@@ -178,7 +183,11 @@ function reprogramarCitaServicio(mysqli $conexion, array $citaOriginal, int $rol
             throw new DomainException('La cita cambió. Vuelve a consultar sus datos.', 409);
         }
         $pagoAsociado=pagoCitaDAO($conexion,$citaId,true);
-        if ($pagoAsociado && $pagoAsociado['estado']!=='aprobado') throw new DomainException('No se puede reprogramar una cita cuyo pago no está aprobado.',409);
+        if ($motivoRevision !== null) {
+            $motivoRevision = validarRevisionReprogramacion($rol, $usuarioId, $cita, $pagoAsociado, $motivoRevision);
+        } elseif ($pagoAsociado && $pagoAsociado['estado']!=='aprobado') {
+            throw new DomainException('No se puede reprogramar una cita cuyo pago no está aprobado.',409);
+        }
         $ahora = ahoraReprogramacion();
         if (!in_array($cita['estado'], ['pendiente', 'confirmada'], true) || ($rol === 0 && !puedeReprogramarCitaPaciente($cita, $ahora))) {
             throw new DomainException('Esta cita ya no se puede reprogramar.', 409);
@@ -221,6 +230,14 @@ if (doctorTieneAusenciaDAO(
         if ($prioritario && (int)$prioritario['paciente_id'] !== $pacienteId) {
             throw new DomainException('El turno tiene prioridad para otro paciente de la lista de espera.',409);
         }
+        // Solo una resolucion explicita del administrador permite este camino.
+        // Se consulta bajo los bloqueos existentes; nunca se crea otra orden.
+        $idPagoRevision = null;
+        if ($motivoRevision !== null) {
+            $ordenRevision = mpConsultarOrden($pagoAsociado['id_orden_mp']);
+            $idPagoRevision = idPagoRevisionReprogramacion($ordenRevision, $pagoAsociado);
+        }
+
         // Revalidar el tiempo después de adquirir todos los bloqueos.
         $ahora = ahoraReprogramacion();
         if (fechaHoraReprogramacion($fecha, $hora) <= $ahora || ($rol === 0 && !puedeReprogramarCitaPaciente($cita, $ahora))) {
@@ -231,6 +248,27 @@ if (doctorTieneAusenciaDAO(
         }
         $desvinculada=desvincularEsperaReprogramada($conexion,$citaId,$doctorId,$fecha);
         if ($prioritario) vincularReservaPrioridadEspera($conexion,(int)$prioritario['id'],$pacienteId,$doctorId,$fecha,$citaId);
+        if ($motivoRevision !== null) {
+            // Verificar la actualizacion antes de acreditar y auditar.
+            $nuevaCita = citaPagoDAO($conexion, $citaId, true);
+            if (!$nuevaCita || (int)$nuevaCita['doctor_id'] !== $doctorId
+                || $nuevaCita['fecha'] !== $fecha || $nuevaCita['hora'] !== $hora
+                || (int)$nuevaCita['paciente_id'] !== $pacienteId
+                || !in_array($nuevaCita['estado'], ['pendiente', 'confirmada'], true)
+                || ($cita['estado'] === 'confirmada' && $nuevaCita['estado'] !== 'confirmada')) {
+                throw new RuntimeException('No se pudo verificar la nueva cita.');
+            }
+            if ($nuevaCita['estado'] === 'pendiente') {
+                estadoCitaPagoDAO($conexion, $citaId, 'confirmada');
+            }
+            actualizarPagoDAO($conexion, (int)$pagoAsociado['id'], 'aprobado',
+                'processed', 'accredited', $idPagoRevision,
+                (new DateTimeImmutable('now', new DateTimeZone('America/Lima')))->format('Y-m-d H:i:s'));
+            $resolucion = registrarResolucionPagoDAO($conexion, (int)$pagoAsociado['id'],
+                $citaId, $usuarioId, 'reprogramar', $motivoRevision, 'revision', 'aprobado',
+                $cita['estado'], 'confirmada');
+            if ($resolucion <= 0) throw new RuntimeException('No se pudo registrar la resolucion.');
+        }
         if (!$conexion->commit()) {
             throw new RuntimeException('No se pudo confirmar la transacción.');
         }

@@ -16,7 +16,7 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
         <header class="modal-cita-header">
             <div>
                 <p class="modal-eyebrow"><?php echo $rol === 0 ? "MI CUENTA / MIS CITAS" : "ADMINISTRACIÓN / AGENDA"; ?></p>
-                <h1 id="tituloReprogramar">Reprogramar cita</h1>
+                <h1 id="tituloReprogramar"><?= $resolviendoPago ? "Resolver y reprogramar" : "Reprogramar cita" ?></h1>
                 <p class="modal-subtitulo">Consulta un turno disponible con el doctor actual u otro de la misma especialidad.</p>
             </div>
             <a class="modal-cerrar" href="<?php echo htmlspecialchars($destinoRetorno, ENT_QUOTES, "UTF-8"); ?>" aria-label="Cerrar y volver">&times;</a>
@@ -36,6 +36,10 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
                 <div><span>Turno actual</span><strong><?php echo htmlspecialchars(substr($cita["hora"], 0, 5), ENT_QUOTES, "UTF-8"); ?></strong></div>
             </div>
 
+            <?php if ($resolviendoPago && !$reprogramada): ?>
+                <p class="mensaje" role="status">Resolución administrativa de pago de prueba. El pago se verificará con Mercado Pago al confirmar el nuevo turno. No se generará otro cobro.</p>
+            <?php endif; ?>
+
             <?php if ($mensaje !== ""): ?>
                 <div class="mensaje <?php echo $tipoMensaje; ?>" role="status">
                     <?php echo htmlspecialchars($mensaje, ENT_QUOTES, "UTF-8"); ?>
@@ -49,6 +53,7 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
                 </p>
                 <form method="GET" action="reprogramar_cita" class="campo reprogramar-fecha-form">
                     <input type="hidden" name="id" value="<?php echo $citaId; ?>">
+                    <?php if ($resolviendoPago): ?><input type="hidden" name="modo" value="resolver_pago"><?php endif; ?>
                     <input type="hidden" name="origen" value="<?php echo htmlspecialchars($origen, ENT_QUOTES, "UTF-8"); ?>">
                     <label for="doctorDestino">Doctor para esta cita</label>
                     <select id="doctorDestino" name="doctor_id" required>
@@ -63,7 +68,7 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
                     </div>
                 </form>
 
-                <form method="POST" action="reprogramar_cita?id=<?php echo $citaId; ?>&origen=<?php echo htmlspecialchars($origen, ENT_QUOTES, "UTF-8"); ?>" class="reprogramar-confirmar-form" onsubmit="return confirm('¿Confirmas la reprogramación de esta cita? El turno anterior se liberará si el cambio se guarda correctamente.');">
+                <form method="POST" action="reprogramar_cita?id=<?php echo $citaId; ?>&amp;origen=<?php echo htmlspecialchars($origen, ENT_QUOTES, "UTF-8"); ?><?= $resolviendoPago ? "&amp;modo=resolver_pago" : "" ?>" class="reprogramar-confirmar-form" onsubmit="return confirm('¿Confirmas la reprogramación de esta cita? El turno anterior se liberará si el cambio se guarda correctamente.');">
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
                     <input type="hidden" name="doctor_id" value="<?= (int)$doctorId ?>">
                     <input type="hidden" name="cita_id" value="<?php echo $citaId; ?>">
@@ -82,8 +87,16 @@ require_once dirname(__DIR__).'/servicios/CodigoCitaService.php';
                             <p class="reprogramar-sin-horarios">No hay horarios disponibles para esa fecha.</p>
                         <?php endif; ?>
                     </div>
+                    <?php if ($resolviendoPago): ?>
+                        <input type="hidden" name="modo" value="resolver_pago">
+                        <div class="campo">
+                            <label for="motivoRevision">Motivo de resolución administrativa</label>
+                            <textarea id="motivoRevision" name="motivo_revision" rows="3" minlength="10" maxlength="300" required><?= htmlspecialchars($motivoRevision, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></textarea>
+                            <small>Entre 10 y 300 caracteres. No incluyas datos clínicos, contraseñas ni datos de tarjetas.</small>
+                        </div>
+                    <?php endif; ?>
                     <div class="botones reserva-acciones">
-                        <button type="submit" class="btn-guardar" <?php echo !$horariosDisponibles ? "disabled" : ""; ?>>Confirmar reprogramación</button>
+                        <button type="submit" class="btn-guardar" <?php echo !$horariosDisponibles ? "disabled" : ""; ?>><?= $resolviendoPago ? "Confirmar resolución y reprogramación" : "Confirmar reprogramación" ?></button>
                         <a class="boton btn-volver" href="<?php echo htmlspecialchars($destinoRetorno, ENT_QUOTES, "UTF-8"); ?>">Cancelar</a>
                     </div>
                 </form>
