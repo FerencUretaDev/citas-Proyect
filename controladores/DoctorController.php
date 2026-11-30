@@ -32,6 +32,7 @@ $mensaje = "";
 $tipoMensaje = "error";
 $usuarioRegistrado = null;
 $primerApellido = $segundoApellido = "";
+$apellidosRegistrados = "";
 $formulario = [
     "dni" => "",
     "nombres" => "",
@@ -61,6 +62,8 @@ if ($editando) {
     $datos = $stmtFicha->get_result()->fetch_assoc();
     if (!$datos) { http_response_code(404); exit("Doctor activo no encontrado."); }
     $formulario = array_map(static fn($valor) => $valor ?? "", $datos);
+    $apellidosRegistrados = $formulario["apellidos"];
+    [$primerApellido, $segundoApellido] = sugerirApellidosDirectorio($apellidosRegistrados);
     $formulario["especialidad"] = $opcionesPorClave[claveEspecialidad($formulario["especialidad"])] ?? "";
 }
 
@@ -79,41 +82,33 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
     }
 
     foreach ($formulario as $campo => $valor) {
-        $entrada = $_POST[$campo] ?? (in_array($campo, ["especialidad", "dni"], true) ? "" : $valor);
-        $formulario[$campo] = is_string($entrada) ? trim($entrada) : "";
+        $entrada = $_POST[$campo] ?? "";
+        $formulario[$campo] = is_string($entrada) ? ($campo === "telefono" ? $entrada : trim($entrada)) : "";
     }
     $password = $_POST["password"] ?? "";
     $confirmacionPassword = $_POST["confirmar_password"] ?? "";
     $errorPassword = validarPasswordDirectorio($password, $confirmacionPassword, $editando);
+    $primerApellido = trim(is_string($_POST["primer_apellido"] ?? null) ? $_POST["primer_apellido"] : "");
+    $segundoApellido = trim(is_string($_POST["segundo_apellido"] ?? null) ? $_POST["segundo_apellido"] : "");
+    $formulario["apellidos"] = trim($primerApellido . " " . $segundoApellido);
     if (!$editando) {
-        $primerApellido = trim(is_string($_POST["primer_apellido"] ?? null) ? $_POST["primer_apellido"] : "");
-        $segundoApellido = trim(is_string($_POST["segundo_apellido"] ?? null) ? $_POST["segundo_apellido"] : "");
-        $formulario["apellidos"] = trim($primerApellido . " " . $segundoApellido);
         $base = baseUsuario($formulario["nombres"], $primerApellido, $segundoApellido, 1);
     }
     $emailValido = $formulario["correo"] === "" || filter_var($formulario["correo"], FILTER_VALIDATE_EMAIL);
-    $horaValida = static function ($hora) {
-        return preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $hora) === 1;
-    };
-
-    $datosValidos = $formulario["nombres"] !== "" && $formulario["apellidos"] !== "" &&
-        $formulario["especialidad"] !== "" && $emailValido &&
-        $horaValida($formulario["hora_inicio"]) && $horaValida($formulario["hora_fin"]) &&
-        $formulario["hora_inicio"] < $formulario["hora_fin"];
-
-    $tieneRefrigerio = $formulario["refrigerio_inicio"] !== "" || $formulario["refrigerio_fin"] !== "";
-    if ($tieneRefrigerio) {
-        $datosValidos = $datosValidos && $horaValida($formulario["refrigerio_inicio"]) &&
-            $horaValida($formulario["refrigerio_fin"]) &&
-            $formulario["refrigerio_inicio"] < $formulario["refrigerio_fin"] &&
-            $formulario["refrigerio_inicio"] >= $formulario["hora_inicio"] &&
-            $formulario["refrigerio_fin"] <= $formulario["hora_fin"];
-    }
+    $datosValidos = $formulario["nombres"] !== "" && $formulario["especialidad"] !== "" && $emailValido;
+    $horarioValido = horarioDoctorValido($formulario["hora_inicio"], $formulario["hora_fin"],
+        $formulario["refrigerio_inicio"], $formulario["refrigerio_fin"]);
 
     if (!dniDoctorValido($formulario["dni"])) {
         $mensaje = "El DNI del doctor debe tener exactamente 8 dígitos.";
-    } elseif ((!$editando && $base === "") || preg_match('/^.{1,100}$/usD', $formulario["apellidos"]) !== 1) {
-        $mensaje = "Revisa los nombres y apellidos. Los apellidos juntos admiten hasta 100 caracteres.";
+    } elseif (!apellidosDirectorioValidos($primerApellido, $segundoApellido) || (!$editando && $base === "")) {
+        $mensaje = "Ingresa ambos apellidos válidos. Juntos admiten hasta 100 caracteres.";
+    } elseif (!cmpDirectorioValido($formulario["cmp"])) {
+        $mensaje = "El Registro CMP es obligatorio y admite hasta 30 caracteres.";
+    } elseif (!celularPeruanoValido($formulario["telefono"])) {
+        $mensaje = "Ingresa un celular de 9 dígitos que comience con 9, sin espacios ni letras.";
+    } elseif (!$horarioValido) {
+        $mensaje = "Los cuatro horarios son obligatorios. El refrigerio debe comenzar y terminar dentro del horario de atención, en orden cronológico.";
     } elseif (!in_array($formulario["especialidad"], $opcionesPorClave, true)) {
         $mensaje = "Selecciona una especialidad de la lista.";
     } elseif (!$datosValidos) {
@@ -127,14 +122,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
             $dni = $formulario["dni"];
             $nombres = $formulario["nombres"];
             $apellidos = $formulario["apellidos"];
-            $cmp = $formulario["cmp"] !== "" ? $formulario["cmp"] : null;
+            $cmp = $formulario["cmp"];
             $especialidad = $formulario["especialidad"];
-            $telefono = $formulario["telefono"] !== "" ? $formulario["telefono"] : null;
+            $telefono = $formulario["telefono"];
             $correo = $formulario["correo"] !== "" ? $formulario["correo"] : null;
             $horaInicio = $formulario["hora_inicio"] . ":00";
             $horaFin = $formulario["hora_fin"] . ":00";
-            $refrigerioInicio = $formulario["refrigerio_inicio"] !== "" ? $formulario["refrigerio_inicio"] . ":00" : null;
-            $refrigerioFin = $formulario["refrigerio_fin"] !== "" ? $formulario["refrigerio_fin"] . ":00" : null;
+            $refrigerioInicio = $formulario["refrigerio_inicio"] . ":00";
+            $refrigerioFin = $formulario["refrigerio_fin"] . ":00";
 
             if ($editando) {
                 bloquearFichaDirectorio($conexion, $doctorId, 1);

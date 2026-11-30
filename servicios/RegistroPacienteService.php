@@ -19,7 +19,7 @@ function validarRegistroPaciente(array $entrada, ?DateTimeImmutable $ahora = nul
     if (!is_string($dni) || !preg_match('/\A[0-9]{8}\z/D', $dni)) throw new DomainException('El DNI debe tener 8 dígitos.');
     $nombres = textoRegistroPaciente($entrada, 'nombres', 100);
     $primero = textoRegistroPaciente($entrada, 'primer_apellido', 100);
-    $segundo = textoRegistroPaciente($entrada, 'segundo_apellido', 100, false);
+    $segundo = textoRegistroPaciente($entrada, 'segundo_apellido', 100);
     $apellidos = trim($primero . ' ' . $segundo);
     if (!preg_match('/\A.{1,100}\z/usD', $apellidos)) throw new DomainException('Los apellidos admiten hasta 100 caracteres.');
     foreach ([$nombres, $primero, $segundo] as $nombre) {
@@ -35,9 +35,9 @@ function validarRegistroPaciente(array $entrada, ?DateTimeImmutable $ahora = nul
     if (!$f || $f->format('Y-m-d') !== $fecha || $fecha < '1000-01-01' || $fecha > $hoy) throw new DomainException('Fecha de nacimiento inválida.');
     $sexo = $entrada['sexo'] ?? null;
     if (!in_array($sexo, ['M', 'F'], true)) throw new DomainException('Selecciona un sexo válido.');
-    $telefono = textoRegistroPaciente($entrada, 'telefono', 9);
+    $telefono = $entrada['telefono'] ?? null;
     // Contacto obligatorio; no acredita posesión del número.
-    if (!preg_match('/\A9[0-9]{8}\z/D', $telefono)) throw new DomainException('Ingresa un celular peruano de 9 dígitos que comience con 9.');
+    if (!celularPeruanoValido($telefono)) throw new DomainException('Ingresa un celular peruano de 9 dígitos que comience con 9.');
     // Correo de contacto declarado. No habilita recuperación hasta verificarlo.
     $correo = textoRegistroPaciente($entrada, 'correo', 100);
     if (strlen($correo) > 100 || !filter_var($correo, FILTER_VALIDATE_EMAIL)) throw new DomainException('Ingresa un correo válido.');

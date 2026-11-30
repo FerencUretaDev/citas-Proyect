@@ -142,18 +142,15 @@
                     <label>Nombres
                         <input name="nombres" maxlength="100" autocomplete="given-name" required value="<?php echo htmlspecialchars($formulario["nombres"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
-                    <?php if ($editando): ?>
-                    <label>Apellidos
-                        <input name="apellidos" maxlength="100" required value="<?= htmlspecialchars($formulario['apellidos']) ?>">
-                    </label>
-                    <?php else: ?>
-                    <label>Primer apellido
-                        <input name="primer_apellido" maxlength="100" required value="<?php echo htmlspecialchars($primerApellido, ENT_QUOTES, "UTF-8"); ?>">
-                    </label>
-                    <label>Segundo apellido <span>Opcional</span>
-                        <input name="segundo_apellido" maxlength="100" value="<?php echo htmlspecialchars($segundoApellido, ENT_QUOTES, "UTF-8"); ?>">
-                    </label>
+                    <?php if ($editando && $apellidosRegistrados !== ""): ?>
+                    <p>Apellidos registrados: <strong><?= htmlspecialchars($apellidosRegistrados, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></strong>. Verifica y completa ambos apellidos por separado; conserva los apellidos compuestos.</p>
                     <?php endif; ?>
+                    <label>Primer apellido <span>Obligatorio</span>
+                        <input name="primer_apellido" maxlength="100" required value="<?= htmlspecialchars($primerApellido, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>">
+                    </label>
+                    <label>Segundo apellido <span>Obligatorio</span>
+                        <input name="segundo_apellido" maxlength="100" required value="<?= htmlspecialchars($segundoApellido, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>">
+                    </label>
                     <label>Especialidad
                         <select name="especialidad" required>
                             <option value="">Selecciona una especialidad</option>
@@ -166,11 +163,11 @@
                             <?php endforeach; ?>
                         </select>
                     </label>
-                    <label>Registro CMP <span>Opcional</span>
-                        <input name="cmp" maxlength="30" value="<?php echo htmlspecialchars($formulario["cmp"], ENT_QUOTES, "UTF-8"); ?>">
+                    <label>Registro CMP <span>Obligatorio</span>
+                        <input name="cmp" maxlength="30" required value="<?php echo htmlspecialchars($formulario["cmp"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
-                    <label>Teléfono <span>Opcional</span>
-                        <input name="telefono" maxlength="20" autocomplete="tel" value="<?php echo htmlspecialchars($formulario["telefono"], ENT_QUOTES, "UTF-8"); ?>">
+                    <label>Celular <span>9 dígitos · obligatorio</span>
+                        <input type="tel" name="telefono" inputmode="numeric" pattern="9[0-9]{8}" minlength="9" maxlength="9" required autocomplete="tel-national" title="9 dígitos, comienza con 9" value="<?php echo htmlspecialchars($formulario["telefono"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
                     <label>Correo <span>Opcional</span>
                         <input type="email" name="correo" maxlength="100" autocomplete="email" value="<?php echo htmlspecialchars($formulario["correo"], ENT_QUOTES, "UTF-8"); ?>">
@@ -181,11 +178,11 @@
                     <label>Fin de atención
                         <input type="time" name="hora_fin" required value="<?php echo htmlspecialchars($formulario["hora_fin"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
-                    <label>Inicio de refrigerio <span>Opcional</span>
-                        <input type="time" name="refrigerio_inicio" value="<?php echo htmlspecialchars($formulario["refrigerio_inicio"], ENT_QUOTES, "UTF-8"); ?>">
+                    <label>Inicio de refrigerio <span>Obligatorio</span>
+                        <input type="time" name="refrigerio_inicio" required value="<?php echo htmlspecialchars($formulario["refrigerio_inicio"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
-                    <label>Fin de refrigerio <span>Opcional</span>
-                        <input type="time" name="refrigerio_fin" value="<?php echo htmlspecialchars($formulario["refrigerio_fin"], ENT_QUOTES, "UTF-8"); ?>">
+                    <label>Fin de refrigerio <span>Obligatorio</span>
+                        <input type="time" name="refrigerio_fin" required value="<?php echo htmlspecialchars($formulario["refrigerio_fin"], ENT_QUOTES, "UTF-8"); ?>">
                     </label>
                 </div>
 
@@ -256,5 +253,6 @@
 <script src="js/javascript.js?v=20261124-usuarios" defer></script>
 <script src="js/password-admin.js?v=2" defer></script>
 <script src="js/consulta_dni.js?v=20261127-doctores" defer></script>
+<script src="js/validacion-celular.js?v=1" defer></script>
 </body>
 </html>

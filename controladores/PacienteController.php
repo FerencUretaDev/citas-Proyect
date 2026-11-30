@@ -30,6 +30,7 @@ $usuarioRegistrado = null;
 $pacienteId = (int)($_GET["editar"] ?? 0);
 $estaCreando = $pacienteId === 0 && isset($_GET["nuevo"]);
 $primerApellido = $segundoApellido = "";
+$apellidosRegistrados = "";
 $formulario = [
     "nombres" => "",
     "apellidos" => "",
@@ -60,6 +61,8 @@ if ($pacienteId > 0) {
         exit("Paciente no encontrado.");
     }
     $formulario = array_merge($formulario, $pacienteEditar);
+    $apellidosRegistrados = (string)$formulario["apellidos"];
+    [$primerApellido, $segundoApellido] = sugerirApellidosDirectorio($apellidosRegistrados);
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
@@ -81,13 +84,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
     foreach ($formulario as $campo => $valor) {
         $entrada = $_POST[$campo] ?? "";
         $entrada = is_string($entrada) ? $entrada : "";
-        $formulario[$campo] = $campo === "dni" ? $entrada : trim($entrada);
+        $formulario[$campo] = in_array($campo, ["dni", "telefono"], true) ? $entrada : trim($entrada);
     }
 
+    $primerApellido = trim(is_string($_POST["primer_apellido"] ?? null) ? $_POST["primer_apellido"] : "");
+    $segundoApellido = trim(is_string($_POST["segundo_apellido"] ?? null) ? $_POST["segundo_apellido"] : "");
+    $formulario["apellidos"] = trim($primerApellido . " " . $segundoApellido);
     if ($estaCreando) {
-        $primerApellido = trim(is_string($_POST["primer_apellido"] ?? null) ? $_POST["primer_apellido"] : "");
-        $segundoApellido = trim(is_string($_POST["segundo_apellido"] ?? null) ? $_POST["segundo_apellido"] : "");
-        $formulario["apellidos"] = trim($primerApellido . " " . $segundoApellido);
         $base = baseUsuario($formulario["nombres"], $primerApellido, $segundoApellido, 0);
     }
 
@@ -107,14 +110,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
     $datosValidos = $formulario["nombres"] !== "" &&
         $formulario["apellidos"] !== "" &&
         strlen($formulario["direccion"]) <= 200 &&
-        strlen($formulario["telefono"]) <= 20 && strlen($formulario["correo"]) <= 100 &&
+        strlen($formulario["correo"]) <= 100 &&
         $fechaValida && $sexoValido && $correoValido;
 
     if (!preg_match('/\A[0-9]{8}\z/', $formulario["dni"])) {
         $mensaje = "El DNI debe contener exactamente 8 dígitos, sin espacios ni letras.";
         $tipoMensaje = "error";
-    } elseif ($estaCreando && ($base === "" || preg_match('/^.{1,100}$/usD', $formulario["apellidos"]) !== 1)) {
-        $mensaje = "Revisa los nombres y apellidos. Los apellidos juntos admiten hasta 100 caracteres.";
+    } elseif (!apellidosDirectorioValidos($primerApellido, $segundoApellido) || ($estaCreando && $base === "")) {
+        $mensaje = "Ingresa ambos apellidos válidos. Juntos admiten hasta 100 caracteres.";
+    } elseif (!celularPeruanoValido($formulario["telefono"])) {
+        $mensaje = "Ingresa un celular de 9 dígitos que comience con 9, sin espacios ni letras.";
     } elseif (!$sexoValido) {
         $mensaje = "Selecciona Masculino o Femenino en el campo Sexo.";
     } elseif (!$datosValidos) {
@@ -129,7 +134,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
             $dni = $formulario["dni"];
             $fechaNacimientoDb = $fechaNacimiento !== "" ? $fechaNacimiento : null;
             $sexo = $formulario["sexo"];
-            $telefono = $formulario["telefono"] !== "" ? $formulario["telefono"] : null;
+            $telefono = $formulario["telefono"];
             $direccion = $formulario["direccion"] !== "" ? $formulario["direccion"] : null;
             $correo = $formulario["correo"] !== "" ? $formulario["correo"] : null;
 

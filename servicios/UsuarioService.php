@@ -1,5 +1,40 @@
 <?php
 
+// Validaciones compartidas del alta y edición de fichas.
+function celularPeruanoValido(mixed $valor): bool
+{
+    return is_string($valor) && preg_match('/\A9[0-9]{8}\z/', $valor) === 1;
+}
+
+function apellidosDirectorioValidos(string $primero, string $segundo): bool
+{
+    $patron = "/\\A[\\p{L}\\p{M}][\\p{L}\\p{M} .’'-]*\\z/uD";
+    return preg_match($patron, $primero) === 1 && preg_match($patron, $segundo) === 1
+        && preg_match('/\A.{1,100}\z/usD', $primero . ' ' . $segundo) === 1;
+}
+
+// Solo sugerir una separación sencilla; los apellidos compuestos requieren confirmación manual.
+function sugerirApellidosDirectorio(string $apellidos): array
+{
+    $partes = preg_split('/\s+/u', trim($apellidos), -1, PREG_SPLIT_NO_EMPTY);
+    return is_array($partes) && count($partes) === 2 ? $partes : ['', ''];
+}
+
+function cmpDirectorioValido(mixed $valor): bool
+{
+    // Se conserva el formato existente: texto de hasta 30 caracteres, no vacío.
+    return is_string($valor) && trim($valor) !== ''
+        && preg_match('/\A(?=.*[^\p{Z}\s])[^\p{C}]{1,30}\z/u', $valor) === 1;
+}
+
+function horarioDoctorValido(string $inicio, string $fin, string $pausaInicio, string $pausaFin): bool
+{
+    foreach ([$inicio, $fin, $pausaInicio, $pausaFin] as $hora) {
+        if (preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/', $hora) !== 1) return false;
+    }
+    return $inicio < $pausaInicio && $pausaInicio < $pausaFin && $pausaFin < $fin;
+}
+
 // Las fichas conservan la ortografía original. Solo el usuario se normaliza.
 function letrasParaUsuario(string $texto): string
 {

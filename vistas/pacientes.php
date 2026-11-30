@@ -126,18 +126,15 @@
                         <label>Nombres
                             <input name="nombres" maxlength="100" required value="<?php echo htmlspecialchars($formulario["nombres"], ENT_QUOTES, "UTF-8"); ?>">
                         </label>
-                        <?php if ($estaCreando): ?>
-                            <label>Primer apellido
-                                <input name="primer_apellido" maxlength="100" required value="<?php echo htmlspecialchars($primerApellido, ENT_QUOTES, "UTF-8"); ?>">
-                            </label>
-                            <label>Segundo apellido <span>Opcional</span>
-                                <input name="segundo_apellido" maxlength="100" value="<?php echo htmlspecialchars($segundoApellido, ENT_QUOTES, "UTF-8"); ?>">
-                            </label>
-                        <?php else: ?>
-                        <label>Apellidos
-                            <input name="apellidos" maxlength="100" required value="<?php echo htmlspecialchars($formulario["apellidos"], ENT_QUOTES, "UTF-8"); ?>">
-                        </label>
+                        <?php if ($estaEditando && $apellidosRegistrados !== ""): ?>
+                        <p>Apellidos registrados: <strong><?= htmlspecialchars($apellidosRegistrados, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></strong>. Verifica y completa ambos apellidos por separado; conserva los apellidos compuestos.</p>
                         <?php endif; ?>
+                        <label>Primer apellido <span>Obligatorio</span>
+                            <input name="primer_apellido" maxlength="100" required value="<?= htmlspecialchars($primerApellido, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>">
+                        </label>
+                        <label>Segundo apellido <span>Obligatorio</span>
+                            <input name="segundo_apellido" maxlength="100" required value="<?= htmlspecialchars($segundoApellido, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>">
+                        </label>
                         <label>Fecha de nacimiento <span>Opcional</span>
                             <input type="date" name="fecha_nacimiento" max="<?php echo date("Y-m-d"); ?>" value="<?php echo htmlspecialchars($formulario["fecha_nacimiento"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
                         </label>
@@ -148,8 +145,8 @@
                                 <option value="F" <?php echo ($formulario["sexo"] ?? "") === "F" ? "selected" : ""; ?>>Femenino</option>
                             </select>
                         </label>
-                        <label>Teléfono <span>Opcional</span>
-                            <input name="telefono" maxlength="20" autocomplete="tel" value="<?php echo htmlspecialchars($formulario["telefono"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
+                        <label>Celular <span>9 dígitos · obligatorio</span>
+                            <input type="tel" name="telefono" inputmode="numeric" pattern="9[0-9]{8}" minlength="9" maxlength="9" required autocomplete="tel-national" title="9 dígitos, comienza con 9" value="<?php echo htmlspecialchars($formulario["telefono"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
                         </label>
                         <label>Correo <span>Opcional</span>
                             <input type="email" name="correo" maxlength="100" autocomplete="email" value="<?php echo htmlspecialchars($formulario["correo"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
@@ -227,5 +224,6 @@
 <script src="js/javascript.js?v=20261124-usuarios" defer></script>
 <script src="js/consulta_dni.js?v=20261127-doctores" defer></script>
 <script src="js/password-admin.js?v=2" defer></script>
+<script src="js/validacion-celular.js?v=1" defer></script>
 </body>
 </html>
