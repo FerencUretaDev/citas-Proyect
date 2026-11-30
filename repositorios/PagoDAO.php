@@ -1,6 +1,10 @@
 <?php
+// Marca de versión en referencias nuevas; las anteriores conservan su payload de creación.
+function nuevaReferenciaPagoDAO(): string {
+    return 'cita-test-r1'.bin2hex(random_bytes(15));
+}
 function nuevoPagoCitaDAO(mysqli $db,int $cita,string $monto): void {
-    $ref='cita-test-'.bin2hex(random_bytes(16));
+    $ref=nuevaReferenciaPagoDAO();
     $bytes=random_bytes(16);$bytes[6]=chr((ord($bytes[6])&0x0f)|0x40);$bytes[8]=chr((ord($bytes[8])&0x3f)|0x80);
     $key=vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($bytes),4));
     $s=$db->prepare("INSERT INTO pagos(cita_id,monto,referencia_externa,clave_idempotencia) VALUES(?,?,?,?)");

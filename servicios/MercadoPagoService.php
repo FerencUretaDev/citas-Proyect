@@ -43,9 +43,24 @@ function mpCoincideOrden(array $d,array $p): bool {
         && ($d['currency']??null)==='PEN' && ($p['moneda']??null)==='PEN'
         && mpMontoCentavos($d['total_amount']??null)===$monto;
 }
+function mpPayloadOrden(array $p, bool $retornoWeb): array {
+    // No transmitir identidad, especialidad, motivo o diagnóstico.
+    $payload=['type'=>'online','processing_mode'=>'manual','total_amount'=>(string)$p['monto'],'external_reference'=>$p['referencia_externa'],'payer'=>['email'=>'prueba@example.com'],'items'=>[['title'=>'Servicio de prueba','unit_price'=>(string)$p['monto'],'quantity'=>1]]];
+    // Solo las reservas con referencia nueva cambian el payload: los reintentos
+    // de una solicitud anterior conservan exactamente el cuerpo original y su clave.
+    if ($retornoWeb && preg_match('/\Acita-test-r1[0-9a-f]{30}\z/D', $p['referencia_externa']) === 1) {
+        $id=$p['cita_id']??null;
+        $cita=(is_string($id)||is_int($id))?filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+        if ($cita===false) throw new RuntimeException('Cita de retorno no válida.');
+        // Destino fijo y HTTPS: nunca construirlo desde Host, Referer o parámetros del cliente.
+        $url='https://sistemacitasmedicas.alwaysdata.net/pago_cita.php?id='.$cita.'&retorno_mp=1';
+        $payload['config']=['online'=>['success_url'=>$url,'failure_url'=>$url,'pending_url'=>$url,'auto_return'=>'all']];
+    }
+    return $payload;
+}
 function mpCrearOrden(array $p): array {
-    // No transmitir identidad, especialidad, motivo o diagnóstico. Payload estable para idempotencia.
-    return mpRequest('POST','',['type'=>'online','processing_mode'=>'manual','total_amount'=>(string)$p['monto'],'external_reference'=>$p['referencia_externa'],'payer'=>['email'=>'prueba@example.com'],'items'=>[['title'=>'Servicio de prueba','unit_price'=>(string)$p['monto'],'quantity'=>1]]],$p['clave_idempotencia']);
+    // XAMPP tiene otra base de datos: no enviar sus usuarios a AlwaysData.
+    return mpRequest('POST','',mpPayloadOrden($p,PHP_OS_FAMILY !== 'Windows'),$p['clave_idempotencia']);
 }
 function mpConsultarOrden(string $id): array {if(!mpIdPrueba($id))throw new RuntimeException('Orden no es de prueba.');return mpRequest('GET','/'.rawurlencode($id));}
 function mpOrdenCancelable(array $orden): bool {

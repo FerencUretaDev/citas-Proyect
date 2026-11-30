@@ -10,6 +10,7 @@ require_once dirname(__DIR__).'/servicios/PagoService.php';
 $rol=(int)($_SESSION['rol']??-1);$usuario=(int)($_SESSION['id']??0);
 if(!$usuario||!in_array($rol,[0,2],true)){auditar($conexion,'pagos','acceder','denegado');http_response_code(403);exit('Acceso denegado.');}
 header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
 $metodo=$_SERVER['REQUEST_METHOD']??'';
 if(!in_array($metodo,['GET','POST'],true)){http_response_code(405);exit('Método no permitido.');}
 $citaId=filter_var($metodo==='POST'?($_POST['cita_id']??null):($_GET['id']??null),FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -28,5 +29,7 @@ if($metodo==='POST'){
     catch(Throwable $e){auditar($conexion,'pagos',match($accion){'crear'=>'crear_orden','cancelar'=>'cancelar',default=>'verificar'},'fallido','cita',$citaId);error_log('Pago cita: '.get_class($e).' / '.$e->getCode());$mensaje='No se pudo completar la consulta. No repitas una reserva ni realices otro pago. Verifica esta misma operación o solicita revisión.';}
     $_SESSION['mensaje_pago']=$mensaje;header('Location: pago_cita.php?id='.$citaId,true,303);exit;
 }
+// El retorno GET solo presenta el panel; verificar sigue siendo POST protegido por CSRF.
+$retornoCheckout=$metodo==='GET'&&($_GET['retorno_mp']??null)==='1';
 $paginaActiva=$rol===2?'citas':'citas';
 require dirname(__DIR__).'/vistas/pago_cita.php';
