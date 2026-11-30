@@ -1,6 +1,15 @@
 <?php
 
 // Validaciones compartidas del alta y edición de fichas.
+function fechaNacimientoPacienteValida(mixed $valor, ?DateTimeImmutable $ahora = null): bool
+{
+    if (!is_string($valor) || preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $valor) !== 1) return false;
+    $zona = new DateTimeZone('America/Lima');
+    $hoy = ($ahora ?? new DateTimeImmutable('now', $zona))->setTimezone($zona)->format('Y-m-d');
+    [$anio, $mes, $dia] = array_map('intval', explode('-', $valor));
+    return $anio >= 1000 && checkdate($mes, $dia, $anio) && $valor <= $hoy;
+}
+
 function celularPeruanoValido(mixed $valor): bool
 {
     return is_string($valor) && preg_match('/\A9[0-9]{8}\z/', $valor) === 1;

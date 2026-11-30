@@ -27,14 +27,10 @@ function validarRegistroPaciente(array $entrada, ?DateTimeImmutable $ahora = nul
     }
     $base = baseUsuario($nombres, $primero, $segundo, 0);
     if ($base === '') throw new DomainException('No se pudo generar el usuario. Revisa tus nombres y apellidos.');
-    $zona = new DateTimeZone('America/Lima');
-    $hoy = ($ahora ?? new DateTimeImmutable('now', $zona))->setTimezone($zona)->format('Y-m-d');
     $fecha = $entrada['fecha_nacimiento'] ?? null;
-    if (!is_string($fecha) || !preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D', $fecha)) throw new DomainException('Fecha de nacimiento inválida.');
-    $f = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha, $zona);
-    if (!$f || $f->format('Y-m-d') !== $fecha || $fecha < '1000-01-01' || $fecha > $hoy) throw new DomainException('Fecha de nacimiento inválida.');
+    if (!fechaNacimientoPacienteValida($fecha, $ahora)) throw new DomainException('La fecha de nacimiento es obligatoria y debe ser válida, sin fechas futuras.');
     $sexo = $entrada['sexo'] ?? null;
-    if (!in_array($sexo, ['M', 'F'], true)) throw new DomainException('Selecciona un sexo válido.');
+    if (!in_array($sexo, ['M', 'F'], true)) throw new DomainException('El sexo es obligatorio. Selecciona Masculino o Femenino.');
     $telefono = $entrada['telefono'] ?? null;
     // Contacto obligatorio; no acredita posesión del número.
     if (!celularPeruanoValido($telefono)) throw new DomainException('Ingresa un celular peruano de 9 dígitos que comience con 9.');

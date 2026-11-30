@@ -84,7 +84,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
     foreach ($formulario as $campo => $valor) {
         $entrada = $_POST[$campo] ?? "";
         $entrada = is_string($entrada) ? $entrada : "";
-        $formulario[$campo] = in_array($campo, ["dni", "telefono"], true) ? $entrada : trim($entrada);
+        $formulario[$campo] = in_array($campo, ["dni", "telefono", "fecha_nacimiento", "sexo"], true) ? $entrada : trim($entrada);
     }
 
     $primerApellido = trim(is_string($_POST["primer_apellido"] ?? null) ? $_POST["primer_apellido"] : "");
@@ -95,17 +95,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
     }
 
     $fechaNacimiento = $formulario["fecha_nacimiento"];
-    $fechaValida = true;
-    if ($fechaNacimiento !== "") {
-        $fecha = DateTime::createFromFormat("!Y-m-d", $fechaNacimiento);
-        $erroresFecha = DateTime::getLastErrors();
-        $fechaValida = $fecha !== false &&
-            ($erroresFecha === false || ($erroresFecha["warning_count"] === 0 && $erroresFecha["error_count"] === 0)) &&
-            $fecha->format("Y-m-d") === $fechaNacimiento &&
-            $fechaNacimiento <= date("Y-m-d");
-    }
+    $fechaValida = fechaNacimientoPacienteValida($fechaNacimiento);
 
-    $sexoValido = sexoPacienteValido($formulario["sexo"]);
+    $sexoValido = in_array($formulario["sexo"], ["M", "F"], true);
     $correoValido = $formulario["correo"] === "" || filter_var($formulario["correo"], FILTER_VALIDATE_EMAIL);
     $datosValidos = $formulario["nombres"] !== "" &&
         $formulario["apellidos"] !== "" &&
@@ -120,6 +112,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
         $mensaje = "Ingresa ambos apellidos válidos. Juntos admiten hasta 100 caracteres.";
     } elseif (!celularPeruanoValido($formulario["telefono"])) {
         $mensaje = "Ingresa un celular de 9 dígitos que comience con 9, sin espacios ni letras.";
+    } elseif (!$fechaValida) {
+        $mensaje = "La fecha de nacimiento es obligatoria y debe ser válida, sin fechas futuras.";
     } elseif (!$sexoValido) {
         $mensaje = "Selecciona Masculino o Femenino en el campo Sexo.";
     } elseif (!$datosValidos) {
@@ -132,7 +126,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !$esBusqueda) {
             $nombres = $formulario["nombres"];
             $apellidos = $formulario["apellidos"];
             $dni = $formulario["dni"];
-            $fechaNacimientoDb = $fechaNacimiento !== "" ? $fechaNacimiento : null;
+            $fechaNacimientoDb = $fechaNacimiento;
             $sexo = $formulario["sexo"];
             $telefono = $formulario["telefono"];
             $direccion = $formulario["direccion"] !== "" ? $formulario["direccion"] : null;

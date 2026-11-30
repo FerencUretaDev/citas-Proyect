@@ -135,12 +135,12 @@
                         <label>Segundo apellido <span>Obligatorio</span>
                             <input name="segundo_apellido" maxlength="100" required value="<?= htmlspecialchars($segundoApellido, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>">
                         </label>
-                        <label>Fecha de nacimiento <span>Opcional</span>
-                            <input type="date" name="fecha_nacimiento" max="<?php echo date("Y-m-d"); ?>" value="<?php echo htmlspecialchars($formulario["fecha_nacimiento"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
+                        <label>Fecha de nacimiento <span>Obligatorio</span>
+                            <input type="date" name="fecha_nacimiento" min="1000-01-01" max="<?= (new DateTimeImmutable('now', new DateTimeZone('America/Lima')))->format('Y-m-d') ?>" required autocomplete="bday" value="<?php echo htmlspecialchars($formulario["fecha_nacimiento"] ?? "", ENT_QUOTES, "UTF-8"); ?>">
                         </label>
                         <label>Sexo <span>Obligatorio</span>
                             <select name="sexo" required>
-                                <option value="" disabled <?= !sexoPacienteValido($formulario["sexo"] ?? null) ? "selected" : "" ?>>Selecciona el sexo</option>
+                                <option value="" disabled <?= !in_array($formulario["sexo"] ?? null, ["M", "F"], true) ? "selected" : "" ?>>Selecciona el sexo</option>
                                 <option value="M" <?php echo ($formulario["sexo"] ?? "") === "M" ? "selected" : ""; ?>>Masculino</option>
                                 <option value="F" <?php echo ($formulario["sexo"] ?? "") === "F" ? "selected" : ""; ?>>Femenino</option>
                             </select>
