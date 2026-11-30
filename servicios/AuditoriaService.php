@@ -2,7 +2,7 @@
 require_once dirname(__DIR__).'/repositorios/AuditoriaDAO.php';
 function auditoriaCatalogo(): array {
     return [
-        'seguridad'=>['iniciar_sesion','cerrar_sesion','perfil_inactivo','solicitar_recuperacion','atender_recuperacion','rechazar_recuperacion','generar_codigo_recuperacion','restablecer_password'],
+        'seguridad'=>['iniciar_sesion','cerrar_sesion','perfil_inactivo','solicitar_recuperacion','atender_recuperacion','rechazar_recuperacion','generar_codigo_recuperacion','restablecer_password','cambiar_password_admin'],
         'pacientes'=>['consultar','registrar','editar','archivar','reactivar','cambiar_password'],
         'doctores'=>['consultar','registrar','editar','desactivar','reactivar','cambiar_password'],
         'citas'=>['consultar','acceder','reservar','cancelar','reprogramar','confirmar','cambiar_estado'],

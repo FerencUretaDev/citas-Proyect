@@ -24,7 +24,8 @@ $menusPorRol = [
     ["ausencias_doctores", "ausencias_doctores", "📆", "Ausencias"],
     ["lista_espera_admin", "lista_espera_admin.php", "⌛", "Lista de espera"],
     ["recuperacion_admin", "recuperacion_admin.php", "🔔", "Recuperación" . (isset($recuperacionesPendientes) ? " (" . (int)$recuperacionesPendientes . ")" : "")],
-    ["auditoria", "auditoria.php", "🛡", "Auditoría"]
+    ["auditoria", "auditoria.php", "🛡", "Auditoría"],
+    ["cambiar_password_admin", "cambiar_password_admin.php", "🔒", "Cambiar contraseña"]
     ]
 ];
 
